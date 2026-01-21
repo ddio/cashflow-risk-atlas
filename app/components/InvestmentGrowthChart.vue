@@ -69,7 +69,8 @@ import {
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
+  type TooltipItem
 } from 'chart.js'
 
 ChartJS.register(
@@ -152,7 +153,7 @@ const chartOptions = {
     },
     tooltip: {
       callbacks: {
-        label: function(context: any) {
+        label: function(context: TooltipItem<'line'>) {
           let label = context.dataset.label || ''
           if (label) {
             label += ': '
@@ -167,8 +168,9 @@ const chartOptions = {
     y: {
       beginAtZero: false,
       ticks: {
-        callback: function(value: any) {
-          return '$' + (value / 10000).toFixed(0) + '萬'
+        callback: function(value: number | string) {
+          const numValue = typeof value === 'string' ? parseFloat(value) : value
+          return '$' + (numValue / 10000).toFixed(0) + '萬'
         }
       }
     }

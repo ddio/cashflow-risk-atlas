@@ -96,7 +96,8 @@ import {
   BarElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  type TooltipItem
 } from 'chart.js'
 
 ChartJS.register(
@@ -173,10 +174,10 @@ const chartOptions = {
     },
     tooltip: {
       callbacks: {
-        label: function(context: any) {
+        label: function(context: TooltipItem<'bar'>) {
           return '$' + context.parsed.y.toLocaleString('zh-TW', { maximumFractionDigits: 0 })
         },
-        afterLabel: function(context: any) {
+        afterLabel: function(context: TooltipItem<'bar'>) {
           const value = context.parsed.y
           const growth = ((value - principal) / principal * 100).toFixed(1)
           return `成長率: ${growth}%`
@@ -188,8 +189,9 @@ const chartOptions = {
     y: {
       beginAtZero: false,
       ticks: {
-        callback: function(value: any) {
-          return '$' + (value / 10000).toFixed(0) + '萬'
+        callback: function(value: number | string) {
+          const numValue = typeof value === 'string' ? parseFloat(value) : value
+          return '$' + (numValue / 10000).toFixed(0) + '萬'
         }
       }
     }

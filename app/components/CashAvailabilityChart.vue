@@ -80,7 +80,8 @@ import {
   BarElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  type TooltipItem
 } from 'chart.js'
 
 ChartJS.register(
@@ -191,7 +192,7 @@ const chartOptions = {
     },
     tooltip: {
       callbacks: {
-        label: function(context: any) {
+        label: function(context: TooltipItem<'bar'>) {
           return '$' + context.parsed.y.toLocaleString('zh-TW')
         }
       }
@@ -201,8 +202,9 @@ const chartOptions = {
     y: {
       beginAtZero: true,
       ticks: {
-        callback: function(value: any) {
-          return '$' + (value / 10000).toFixed(0) + '萬'
+        callback: function(value: number | string) {
+          const numValue = typeof value === 'string' ? parseFloat(value) : value
+          return '$' + (numValue / 10000).toFixed(0) + '萬'
         }
       }
     }
