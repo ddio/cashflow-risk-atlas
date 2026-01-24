@@ -21,7 +21,7 @@
     </div>
     
     <!-- Distribution Chart -->
-    <div style="background: white; padding: 16px; border-radius: 8px; margin-bottom: 24px;">
+    <div style="background: white; padding: 16px; border-radius: 8px; margin-bottom: 24px; height: 640px; max-height: 100vh; overflow: hidden;">
       <Bar :data="chartData" :options="chartOptions" />
     </div>
     
@@ -166,8 +166,7 @@ const chartData = computed(() => {
 
 const chartOptions = {
   responsive: true,
-  maintainAspectRatio: true,
-  aspectRatio: 1.2,
+  maintainAspectRatio: false,
   plugins: {
     legend: {
       display: false

@@ -1,127 +1,370 @@
 <template>
   <div class="card">
-    <h2 class="section-title">投資工具成長比較</h2>
-    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
-      相同本金在不同投資工具的成長差異
-    </p>
-    
-    <!-- Year Slider -->
-    <div style="margin-bottom: 24px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-        <label style="font-weight: 500;">投資年數</label>
-        <span style="color: var(--primary); font-weight: 600; font-size: 18px;">{{ years }} 年</span>
+    <!-- Title and Results Row -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 20px;">
+      <div>
+        <h2 class="section-title" style="margin-bottom: 8px; font-size: 28px; font-weight: 700; color: var(--primary);">現金流風險圖鑑</h2>
+        <p style="color: var(--text-secondary); font-size: 16px; margin: 0;">
+          探索時間、複利與現金流動性風險的互動式圖表
+        </p>
       </div>
-      <input 
-        type="range" 
-        v-model.number="years" 
-        min="0" 
-        max="20" 
-        step="1"
-      />
-    </div>
-    
-    <!-- Inflation Toggle -->
-    <div style="margin-bottom: 24px;">
-      <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
-        <input type="checkbox" v-model="adjustForInflation" />
-        <span style="font-weight: 500;">考慮通貨膨脹 (年率 {{ inflationRate * 100 }}%)</span>
-      </label>
-    </div>
-    
-    <!-- Results Display -->
-    <div style="display: grid; gap: 16px; margin-bottom: 24px;">
-      <div 
-        v-for="option in investmentOptions" 
-        :key="option.id"
-        style="background: white; border-radius: 8px; padding: 16px; border: 2px solid var(--border);"
-      >
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <h3 style="font-size: 16px; font-weight: 600;">{{ option.name }}</h3>
-          <span style="font-size: 12px; color: var(--text-secondary);">年化 {{ option.rate * 100 }}%</span>
-        </div>
-        <div style="display: flex; justify-content: space-between; align-items: baseline;">
-          <span style="font-size: 24px; font-weight: 700; color: var(--primary);">
-            ${{ calculateValue(option.rate).toLocaleString('zh-TW', { maximumFractionDigits: 0 }) }}
-          </span>
-          <span style="font-size: 14px; color: var(--text-secondary);">
-            {{ calculateGrowth(option.rate) }}
-          </span>
+      
+      <!-- Results Display -->
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex-shrink: 0;">
+        <div 
+          v-for="option in investmentOptions" 
+          :key="option.id"
+          style="background: white; border-radius: 8px; padding: 12px; border: 2px solid var(--border); min-width: 140px;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <h3 style="font-size: 14px; font-weight: 600;">{{ option.name }}</h3>
+            <span style="font-size: 11px; color: var(--text-secondary);">{{ getDisplayRate(option.id) }}%</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <span style="font-size: 18px; font-weight: 700; color: var(--primary);">
+              ${{ (calculateFinalValue(option.id) / 10000).toFixed(0) }}萬
+            </span>
+            <span style="font-size: 12px; color: var(--text-secondary);">
+              {{ calculateGrowth(option.id) }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
     
-    <!-- Chart -->
-    <div style="background: white; padding: 16px; border-radius: 8px;">
-      <Line :data="chartData" :options="chartOptions" />
+    <div style="display: flex; gap: 20px;">
+      <!-- Left Sidebar -->
+      <div :class="['sidebar', { collapsed: sidebarCollapsed }]">
+        <button @click="sidebarCollapsed = !sidebarCollapsed" class="collapse-btn">
+          {{ sidebarCollapsed ? '▶' : '◀' }}
+        </button>
+        
+        <div v-if="!sidebarCollapsed" class="sidebar-content">
+          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 16px;">風險情境模擬</h3>
+          
+          <!-- 投資年數控制 -->
+          <div class="control-item">
+            <label style="display: block; margin-bottom: 8px;">投資年數</label>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button @click="years = Math.max(0, years - 1)" class="year-btn">-</button>
+              <input 
+                type="number" 
+                v-model.number="years" 
+                min="0" 
+                max="20" 
+                class="year-input"
+              />
+              <button @click="years = Math.min(20, years + 1)" class="year-btn">+</button>
+              <span style="font-size: 12px; color: var(--text-secondary); margin-left: 4px;">年</span>
+            </div>
+          </div>
+          
+          <!-- 記入通膨 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="adjustForInflation" />
+              <span>記入歷史平均通膨 2%</span>
+            </label>
+          </div>
+          
+          <!-- 模擬 ETF 起伏 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="simulateVolatility" />
+              <span>模擬 ETF 起伏</span>
+            </label>
+            <p class="hint">10 年平均維持 6%，每年波動 -40% ~ +40%</p>
+          </div>
+          
+          <!-- ETF 低年化報酬 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="useLowETFRate" />
+              <span>ETF 低年化報酬 4%</span>
+            </label>
+          </div>
+          
+          <!-- 醫療支出 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="includeMedical" />
+              <span>一筆醫療支出 20萬</span>
+            </label>
+            <p class="hint">隨機發生於第 2-5 年</p>
+          </div>
+          
+          <!-- 長期照護 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="includeLongTermCare" />
+              <span>長期照護 10萬/年</span>
+            </label>
+            <p class="hint">隨機起始於第 5-15 年</p>
+          </div>
+          
+          <!-- 重新模擬按鈕 -->
+          <button @click="regenerateSimulation" class="resimulate-btn">
+            🔄 重新模擬
+          </button>
+        </div>
+      </div>
+      
+      <!-- Main Content -->
+      <div style="flex: 1; min-width: 0;">
+        <!-- Chart -->
+        <div style="background: white; padding: 16px; border-radius: 8px; height: 640px; max-height: 100vh; overflow: hidden;">
+          <Chart type="bar" :data="chartData" :options="chartOptions" />
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Line } from 'vue-chartjs'
+import { ref, computed, watch } from 'vue'
+import { Chart } from 'vue-chartjs'
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
   Filler,
   type TooltipItem
 } from 'chart.js'
+import annotationPlugin from 'chartjs-plugin-annotation'
 
 ChartJS.register(
   CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
+  annotationPlugin
 )
 
 const principal = 1000000 // 100萬本金
 const years = ref(10)
-const adjustForInflation = ref(false)
 const inflationRate = 0.02 // 2% 通膨率
 
+// Sidebar controls
+const sidebarCollapsed = ref(false)
+const adjustForInflation = ref(false)
+const simulateVolatility = ref(false)
+const useLowETFRate = ref(false)
+const includeMedical = ref(false)
+const includeLongTermCare = ref(false)
+
+// Random events
+const medicalExpenseYear = ref(Math.floor(Math.random() * 4) + 2) // 2-5
+const longTermCareStartYear = ref(Math.floor(Math.random() * 11) + 5) // 5-15
+const simulationSeed = ref(Date.now())
+
 const investmentOptions = [
-  { id: 'deposit', name: '定存', rate: 0.015 },
+  { id: 'deposit', name: '定存', rate: 0.017 },
   { id: 'insurance', name: '儲蓄險', rate: 0.022 },
-  { id: 'etf', name: '大盤ETF', rate: 0.08 }
+  { id: 'etf', name: '大盤ETF', rate: 0.06 }
 ]
 
-const calculateValue = (rate: number) => {
-  const futureValue = principal * Math.pow(1 + rate, years.value)
-  if (adjustForInflation.value) {
-    return futureValue / Math.pow(1 + inflationRate, years.value)
+// 生成 ETF 年度波動率（確保任何連續 10 年的算術平均為 6%）
+const generateVolatileReturns = () => {
+  const targetAvgRate = 0.06
+  const windowSize = 10
+  const totalYears = 20
+  const returns: number[] = []
+  
+  // 生成 20 年的隨機報酬率
+  for (let i = 0; i < totalYears; i++) {
+    const randomReturn = (Math.random() * 0.8 - 0.4) // -40% to 40%
+    returns.push(randomReturn)
   }
-  return futureValue
+  
+  // 調整使得任何連續 10 年的算術平均都是 6%
+  // 使用疑代方法逐步調整
+  for (let iteration = 0; iteration < 100; iteration++) {
+    let adjusted = false
+    
+    for (let start = 0; start <= totalYears - windowSize; start++) {
+      const window = returns.slice(start, start + windowSize)
+      const currentAvg = window.reduce((sum, r) => sum + r, 0) / windowSize
+      const diff = targetAvgRate - currentAvg
+      
+      if (Math.abs(diff) > 0.001) {
+        // 均均分配調整量到這 10 年
+        for (let i = start; i < start + windowSize; i++) {
+          returns[i] += diff / windowSize
+          // 確保在 -40% ~ 40% 範圍內
+          returns[i] = Math.max(-0.4, Math.min(0.4, returns[i]))
+        }
+        adjusted = true
+      }
+    }
+    
+    if (!adjusted) break
+  }
+  
+  return returns
 }
 
-const calculateGrowth = (rate: number) => {
-  const futureValue = calculateValue(rate)
-  const growth = ((futureValue - principal) / principal * 100).toFixed(1)
+const volatileReturns = ref(generateVolatileReturns())
+
+const regenerateSimulation = () => {
+  medicalExpenseYear.value = Math.floor(Math.random() * 4) + 2
+  longTermCareStartYear.value = Math.floor(Math.random() * 11) + 5
+  volatileReturns.value = generateVolatileReturns()
+  simulationSeed.value = Date.now()
+}
+
+// 計算儲蓄險的值（前 4 年特殊處理）
+const calculateInsuranceValue = (year: number, withExpenses: boolean = false): number => {
+  if (!withExpenses) {
+    // 不考慮支出，直接用公式計算
+    let value: number
+    
+    if (year === 0) {
+      value = principal
+    } else if (year === 1) {
+      value = principal * 0.96
+    } else if (year <= 4) {
+      value = principal * 0.96 * Math.pow(1.04, year - 1)
+    } else {
+      const year4Value = principal * 0.96 * Math.pow(1.04, 3)
+      value = year4Value * Math.pow(1.022, year - 4)
+    }
+    
+    if (adjustForInflation.value && year > 0) {
+      value = value / Math.pow(1 + inflationRate, year)
+    }
+    
+    return value
+  }
+  
+  // 考慮支出，逐年計算
+  let value = principal
+  
+  for (let i = 1; i <= year; i++) {
+    // 套用儲蓄險的報酬規則
+    if (i === 1) {
+      value = value * 0.96
+    } else if (i <= 4) {
+      value = value * 1.04
+    } else {
+      value = value * 1.022
+    }
+    
+    // 扣除當年支出
+    value = applyExpenses(value, i)
+  }
+  
+  // 最後調整通膨
+  if (adjustForInflation.value && year > 0) {
+    value = value / Math.pow(1 + inflationRate, year)
+  }
+  
+  return Math.max(0, value)
+}
+
+// 套用支出（醫療、長期照護）
+const applyExpenses = (value: number, year: number): number => {
+  let result = value
+  
+  if (includeMedical.value && year === medicalExpenseYear.value) {
+    result -= 200000
+  }
+  
+  if (includeLongTermCare.value && year >= longTermCareStartYear.value) {
+    result -= 100000
+  }
+  
+  return Math.max(0, result)
+}
+
+// 計算各投資方式的值
+const calculateValue = (optionId: string, year: number, withExpenses: boolean = false): number => {
+  if (optionId === 'insurance') {
+    return calculateInsuranceValue(year, withExpenses)
+  }
+  
+  const option = investmentOptions.find(o => o.id === optionId)!
+  let rate = option.rate
+  
+  if (optionId === 'etf' && useLowETFRate.value) {
+    rate = 0.04
+  }
+  
+  // 如果不需要考慮支出，直接用公式計算
+  if (!withExpenses) {
+    let value = principal * Math.pow(1 + rate, year)
+    if (adjustForInflation.value && year > 0) {
+      value = value / Math.pow(1 + inflationRate, year)
+    }
+    return value
+  }
+  
+  // 如果需要考慮支出，逐年計算
+  let value = principal
+  for (let i = 1; i <= year; i++) {
+    // 先套用當年報酬
+    value = value * (1 + rate)
+    // 再扣除當年支出
+    value = applyExpenses(value, i)
+  }
+  
+  // 最後調整通膨
+  if (adjustForInflation.value && year > 0) {
+    value = value / Math.pow(1 + inflationRate, year)
+  }
+  
+  return Math.max(0, value)
+}
+
+const calculateFinalValue = (optionId: string): number => {
+  return calculateValue(optionId, years.value, true)
+}
+
+const getDisplayRate = (optionId: string): string => {
+  if (optionId === 'etf') {
+    if (useLowETFRate.value) return '4'
+    if (simulateVolatility.value) return '6 (波動)'
+    return '6'
+  }
+  if (optionId === 'insurance') {
+    return '2.2'
+  }
+  if (optionId === 'deposit') {
+    return '1.7'
+  }
+  const option = investmentOptions.find(o => o.id === optionId)!
+  return (option.rate * 100).toString()
+}
+
+const calculateGrowth = (optionId: string): string => {
+  const finalValue = calculateFinalValue(optionId)
+  const growth = ((finalValue - principal) / principal * 100).toFixed(1)
   return `${growth > 0 ? '+' : ''}${growth}%`
 }
 
 const chartData = computed(() => {
   const labels = Array.from({ length: years.value + 1 }, (_, i) => `${i}年`)
   
-  const datasets = investmentOptions.map(option => {
+  // Line datasets for investment options
+  const lineDatasets = []
+  
+  for (const option of investmentOptions) {
     const data = Array.from({ length: years.value + 1 }, (_, i) => {
-      const futureValue = principal * Math.pow(1 + option.rate, i)
-      if (adjustForInflation.value) {
-        return futureValue / Math.pow(1 + inflationRate, i)
-      }
-      return futureValue
+      return calculateValue(option.id, i, true)
     })
     
-    return {
+    lineDatasets.push({
+      type: 'line' as const,
       label: option.name,
       data,
       borderColor: option.id === 'etf' ? '#2563eb' : option.id === 'insurance' ? '#10b981' : '#f59e0b',
@@ -129,18 +372,138 @@ const chartData = computed(() => {
       borderWidth: 3,
       tension: 0.4,
       fill: false,
-      pointRadius: years.value <= 10 ? 4 : 0
-    }
-  })
+      pointRadius: years.value <= 10 ? 4 : 0,
+      order: 1
+    })
+  }
   
-  return { labels, datasets }
+  // 如果開啟波動模擬，額外添加一條波動的 ETF 線
+  if (simulateVolatility.value) {
+    const volatileData = Array.from({ length: years.value + 1 }, (_, i) => {
+      if (i === 0) return principal
+      
+      let value = principal
+      for (let j = 0; j < i; j++) {
+        value *= (1 + volatileReturns.value[j])
+      }
+      
+      // 套用支出
+      value = applyExpenses(value, i)
+      
+      // 調整通膨
+      if (adjustForInflation.value) {
+        value = value / Math.pow(1 + inflationRate, i)
+      }
+      
+      return Math.max(0, value)
+    })
+    
+    lineDatasets.push({
+      type: 'line' as const,
+      label: '大盤ETF (波動)',
+      data: volatileData,
+      borderColor: '#60a5fa',
+      backgroundColor: 'rgba(96, 165, 250, 0.1)',
+      borderWidth: 3,
+      borderDash: [5, 5],
+      tension: 0.4,
+      fill: false,
+      pointRadius: years.value <= 10 ? 3 : 0,
+      order: 1
+    })
+  }
+  
+  return { labels, datasets: lineDatasets }
 })
 
-const chartOptions = {
+// 計算 Y 軸範圍
+const yAxisMin = computed(() => {
+  // 找出所有數據的最小值
+  let minValue = principal
+  
+  for (let i = 0; i <= years.value; i++) {
+    for (const option of investmentOptions) {
+      const value = calculateValue(option.id, i, true)
+      minValue = Math.min(minValue, value)
+    }
+    
+    // 如果開啟波動模擬，也要考慮波動線
+    if (simulateVolatility.value && i > 0) {
+      let volatileValue = principal
+      for (let j = 0; j < i; j++) {
+        volatileValue *= (1 + volatileReturns.value[j])
+      }
+      volatileValue = applyExpenses(volatileValue, i)
+      minValue = Math.min(minValue, Math.max(0, volatileValue))
+    }
+  }
+  
+  // 確保最小值 > 0，且留一些邊界
+  return Math.max(0, Math.floor(minValue * 0.9))
+})
+
+const yAxisMax = computed(() => {
+  return principal * Math.pow(1.08, years.value)
+})
+
+const chartOptions = computed(() => {
+  const annotations: any = {}
+  
+  // 醫療支出標註
+  if (includeMedical.value && medicalExpenseYear.value <= years.value) {
+    annotations.medicalLine = {
+      type: 'line',
+      xMin: medicalExpenseYear.value,
+      xMax: medicalExpenseYear.value,
+      borderColor: '#ef4444',
+      borderWidth: 2,
+      borderDash: [5, 5],
+      label: {
+        display: true,
+        content: '醫療支出 20萬',
+        position: 'start',
+        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+        color: 'white',
+        font: {
+          size: 11,
+          weight: 'bold'
+        },
+        padding: 4
+      }
+    }
+  }
+  
+  // 長期照護標註
+  if (includeLongTermCare.value && longTermCareStartYear.value <= years.value) {
+    annotations.ltcLine = {
+      type: 'line',
+      xMin: longTermCareStartYear.value,
+      xMax: longTermCareStartYear.value,
+      borderColor: '#fb923c',
+      borderWidth: 2,
+      borderDash: [5, 5],
+      label: {
+        display: true,
+        content: '長照支出，每年 10萬',
+        position: 'start',
+        backgroundColor: 'rgba(251, 146, 60, 0.8)',
+        color: 'white',
+        font: {
+          size: 11,
+          weight: 'bold'
+        },
+        padding: 4
+      }
+    }
+  }
+  
+  return {
   responsive: true,
-  maintainAspectRatio: true,
-  aspectRatio: 1.5,
+  maintainAspectRatio: false,
   plugins: {
+    annotation: {
+      annotations
+    },
     legend: {
       position: 'bottom' as const,
       labels: {
@@ -153,12 +516,17 @@ const chartOptions = {
     },
     tooltip: {
       callbacks: {
-        label: function(context: TooltipItem<'line'>) {
+        label: function(context: any) {
           let label = context.dataset.label || ''
           if (label) {
             label += ': '
           }
-          label += '$' + context.parsed.y.toLocaleString('zh-TW', { maximumFractionDigits: 0 })
+          const value = context.parsed.y
+          if (value < 0) {
+            label += '-$' + Math.abs(value).toLocaleString('zh-TW', { maximumFractionDigits: 0 })
+          } else {
+            label += '$' + value.toLocaleString('zh-TW', { maximumFractionDigits: 0 })
+          }
           return label
         }
       }
@@ -166,14 +534,157 @@ const chartOptions = {
   },
   scales: {
     y: {
-      beginAtZero: false,
+      min: yAxisMin.value,
+      max: yAxisMax.value,
       ticks: {
         callback: function(value: number | string) {
           const numValue = typeof value === 'string' ? parseFloat(value) : value
+          if (numValue < 0) {
+            return '-$' + (Math.abs(numValue) / 10000).toFixed(0) + '萬'
+          }
           return '$' + (numValue / 10000).toFixed(0) + '萬'
         }
       }
     }
   }
-}
+  }
+})
 </script>
+
+<style scoped>
+.sidebar {
+  width: 240px;
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  position: relative;
+  transition: all 0.3s ease;
+  border: 1px solid var(--border);
+}
+
+.sidebar.collapsed {
+  width: 40px;
+  padding: 8px;
+}
+
+.collapse-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  z-index: 10;
+}
+
+.collapse-btn:hover {
+  opacity: 0.8;
+}
+
+.sidebar-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.control-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.control-item:last-of-type {
+  border-bottom: none;
+}
+
+.control-item label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.control-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 6px 0 0 24px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.resimulate-btn {
+  width: 100%;
+  padding: 10px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.resimulate-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.resimulate-btn:active {
+  transform: translateY(0);
+}
+
+.year-btn {
+  width: 32px;
+  height: 32px;
+  background: white;
+  color: #374151;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.year-btn:hover {
+  background: #f3f4f6;
+  border-color: var(--primary);
+}
+
+.year-btn:active {
+  transform: scale(0.95);
+}
+
+.year-input {
+  width: 60px;
+  height: 32px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.year-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+</style>
