@@ -799,9 +799,9 @@ onMounted(() => {
 
 .result-card {
   background: white;
-  border-radius: 8px;
+  border-radius: 0;
   padding: 12px;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   min-width: 140px;
 }
 
@@ -850,9 +850,9 @@ onMounted(() => {
 .sidebar {
   width: 240px;
   background: white;
-  border-radius: 8px;
-  padding: 16px;
-  padding-bottom: 0;
+  border-radius: 0;
+  padding: 0;
+  padding-top: 40px;
   position: relative;
   transition: all 0.3s ease;
   border: 1px solid var(--border);
@@ -878,7 +878,7 @@ onMounted(() => {
   border: none;
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -897,7 +897,7 @@ onMounted(() => {
   gap: 16px;
   flex: 1;
   overflow-y: auto;
-  padding-bottom: 16px;
+  padding: 0 16px 16px 16px;
 }
 
 .sidebar-wrapper {
@@ -915,6 +915,7 @@ onMounted(() => {
   font-size: 14px;
   font-weight: 600;
   margin: 0;
+  padding: 0 16px 16px 16px;
   flex-shrink: 0;
 }
 
@@ -922,7 +923,7 @@ onMounted(() => {
 .controls-accordion {
   display: none;
   background: white;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--border);
   margin-bottom: 16px;
   overflow: hidden;
@@ -988,7 +989,8 @@ onMounted(() => {
 .chart-container {
   background: white;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 0;
+  border: 1px solid var(--border);
   height: 640px;
   max-height: calc(100vh - 50px);
   overflow: hidden;
@@ -1031,7 +1033,7 @@ onMounted(() => {
   background: var(--primary);
   color: white;
   border: none;
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
@@ -1044,7 +1046,7 @@ onMounted(() => {
   position: sticky;
   bottom: 0;
   margin: 0;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 /* 在 sticky 狀態時顯示 shadow (通過偽元素實現) */
@@ -1070,7 +1072,7 @@ onMounted(() => {
 .controls-content .resimulate-btn {
   position: static;
   margin: 0;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .resimulate-btn:hover {
@@ -1088,7 +1090,7 @@ onMounted(() => {
   background: white;
   color: #374151;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 0;
   cursor: pointer;
   font-size: 16px;
   font-weight: 600;
@@ -1112,7 +1114,7 @@ onMounted(() => {
   height: 32px;
   text-align: center;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 14px;
   font-weight: 600;
 }
