@@ -461,13 +461,14 @@ const chartData = computed(() => {
     const volatileData = Array.from({ length: years.value + 1 }, (_, i) => {
       if (i === 0) return principal
       
+      // 逐年計算，確保支出持續影響後續複利
       let value = principal
-      for (let j = 0; j < i; j++) {
-        value *= (1 + volatileReturns.value[j])
+      for (let j = 1; j <= i; j++) {
+        // 先套用當年波動率
+        value *= (1 + volatileReturns.value[j - 1])
+        // 再扣除當年支出
+        value = applyExpenses(value, j)
       }
-      
-      // 套用支出
-      value = applyExpenses(value, i)
       
       // 調整通膨
       if (adjustForInflation.value) {
