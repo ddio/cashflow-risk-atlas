@@ -1,30 +1,30 @@
 <template>
   <div class="card">
     <!-- Title and Results Row -->
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 20px;">
-      <div>
-        <h2 class="section-title" style="margin-bottom: 8px; font-size: 28px; font-weight: 700; color: var(--primary);">現金流風險圖鑑</h2>
-        <p style="color: var(--text-secondary); font-size: 16px; margin: 0;">
+    <div class="header-section">
+      <div class="header-text">
+        <h2 class="section-title">現金流風險圖鑑</h2>
+        <p class="header-description">
           探索時間、複利與現金流動性風險的互動式圖表
         </p>
       </div>
       
       <!-- Results Display -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex-shrink: 0;">
+      <div class="results-grid">
         <div 
           v-for="option in investmentOptions" 
           :key="option.id"
-          style="background: white; border-radius: 8px; padding: 12px; border: 2px solid var(--border); min-width: 140px;"
+          class="result-card"
         >
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <h3 style="font-size: 14px; font-weight: 600;">{{ option.name }}</h3>
-            <span style="font-size: 11px; color: var(--text-secondary);">{{ getDisplayRate(option.id) }}%</span>
+          <div class="result-card-header">
+            <h3>{{ option.name }}</h3>
+            <span class="result-rate">{{ getDisplayRate(option.id) }}%</span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 4px;">
-            <span style="font-size: 18px; font-weight: 700; color: var(--primary);">
+          <div class="result-card-body">
+            <span class="result-value">
               ${{ (calculateFinalValue(option.id) / 10000).toFixed(0) }}萬
             </span>
-            <span style="font-size: 12px; color: var(--text-secondary);">
+            <span class="result-growth">
               {{ calculateGrowth(option.id) }}
             </span>
           </div>
@@ -32,15 +32,91 @@
       </div>
     </div>
     
-    <div style="display: flex; gap: 20px;">
-      <!-- Left Sidebar -->
+    <!-- Controls Section (Accordion on portrait mobile only) -->
+    <div class="layout-wrapper">
+      <!-- Mobile Accordion (portrait only) -->
+      <div class="controls-accordion">
+        <button @click="sidebarCollapsed = !sidebarCollapsed" class="controls-toggle">
+          <span class="controls-title">風險情境模擬</span>
+          <span class="controls-icon">{{ sidebarCollapsed ? '▼' : '▲' }}</span>
+        </button>
+        
+        <div v-show="!sidebarCollapsed" class="controls-content">
+          <!-- 投資年數控制 -->
+          <div class="control-item">
+            <label style="display: block; margin-bottom: 8px;">投資年數</label>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button @click="years = Math.max(0, years - 1)" class="year-btn">-</button>
+              <input 
+                type="number" 
+                v-model.number="years" 
+                min="0" 
+                max="20" 
+                class="year-input"
+              />
+              <button @click="years = Math.min(20, years + 1)" class="year-btn">+</button>
+              <span style="font-size: 12px; color: var(--text-secondary); margin-left: 4px;">年</span>
+            </div>
+          </div>
+          
+          <!-- 記入通膨 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="adjustForInflation" />
+              <span>記入歷史平均通膨 2%</span>
+            </label>
+          </div>
+          
+          <!-- 模擬 ETF 起伏 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="simulateVolatility" />
+              <span>模擬 ETF 起伏</span>
+            </label>
+            <p class="hint">10 年平均維持 6%，每年波動 -40% ~ +40%</p>
+          </div>
+          
+          <!-- ETF 低年化報酬 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="useLowETFRate" />
+              <span>ETF 低年化報酬 4%</span>
+            </label>
+          </div>
+          
+          <!-- 醫療支出 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="includeMedical" />
+              <span>一筆醫療支出 20萬</span>
+            </label>
+            <p class="hint">隨機發生於第 2-5 年</p>
+          </div>
+          
+          <!-- 長期照護 -->
+          <div class="control-item">
+            <label>
+              <input type="checkbox" v-model="includeLongTermCare" />
+              <span>長期照護 10萬/年</span>
+            </label>
+            <p class="hint">隨機起始於第 5-15 年</p>
+          </div>
+          
+          <!-- 重新模擬按鈕 -->
+          <button @click="regenerateSimulation" class="resimulate-btn">
+            🔄 重新模擬
+          </button>
+        </div>
+      </div>
+      
+      <!-- Sidebar (tablet and desktop) -->
       <div :class="['sidebar', { collapsed: sidebarCollapsed }]">
         <button @click="sidebarCollapsed = !sidebarCollapsed" class="collapse-btn">
           {{ sidebarCollapsed ? '▶' : '◀' }}
         </button>
         
         <div v-if="!sidebarCollapsed" class="sidebar-content">
-          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 16px;">風險情境模擬</h3>
+          <h3 class="sidebar-title">風險情境模擬</h3>
           
           <!-- 投資年數控制 -->
           <div class="control-item">
@@ -109,10 +185,9 @@
         </div>
       </div>
       
-      <!-- Main Content -->
-      <div style="flex: 1; min-width: 0;">
-        <!-- Chart -->
-        <div style="background: white; padding: 16px; border-radius: 8px; height: 640px; max-height: 100vh; overflow: hidden;">
+      <!-- Chart -->
+      <div class="chart-wrapper">
+        <div class="chart-container">
           <Chart type="bar" :data="chartData" :options="chartOptions" />
         </div>
       </div>
@@ -556,6 +631,91 @@ const chartOptions = computed(() => {
 </script>
 
 <style scoped>
+/* Header Section */
+.header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 20px;
+}
+
+.header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.section-title {
+  margin-bottom: 8px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.header-description {
+  color: var(--text-secondary);
+  font-size: 16px;
+  margin: 0;
+}
+
+/* Results Grid */
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.result-card {
+  background: white;
+  border-radius: 8px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  min-width: 140px;
+}
+
+.result-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.result-card-header h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.result-rate {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.result-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.result-growth {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Layout Wrapper */
+.layout-wrapper {
+  display: flex;
+  gap: 20px;
+}
+
+/* Sidebar (tablet and desktop) */
 .sidebar {
   width: 240px;
   background: white;
@@ -564,7 +724,9 @@ const chartOptions = computed(() => {
   position: relative;
   transition: all 0.3s ease;
   border: 1px solid var(--border);
-  max-height: 100vh;
+  flex-shrink: 0;
+  height: 640px;
+  max-height: calc(100vh - 50px);
   overflow-y: auto;
 }
 
@@ -599,6 +761,88 @@ const chartOptions = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.sidebar-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* Mobile Accordion (portrait only) */
+.controls-accordion {
+  display: none;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+  overflow: hidden;
+  order: 2;
+}
+
+.controls-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  background: white;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--primary);
+  transition: background 0.2s;
+}
+
+.controls-toggle:hover {
+  background: #f9fafb;
+}
+
+.controls-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.controls-icon {
+  font-size: 14px;
+  transition: transform 0.3s;
+}
+
+.controls-content {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Chart Wrapper */
+.chart-wrapper {
+  flex: 1;
+  min-width: 0;
+  order: 1;
+}
+
+/* Chart Container */
+.chart-container {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  height: 640px;
+  max-height: calc(100vh - 50px);
+  overflow: hidden;
 }
 
 .control-item {
@@ -692,5 +936,92 @@ const chartOptions = computed(() => {
 .year-input:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+/* Mobile Responsive Styles - Portrait Mode Only */
+@media (max-width: 640px) {
+  /* Switch to accordion layout on portrait mobile */
+  .layout-wrapper {
+    flex-direction: column;
+  }
+  
+  .sidebar {
+    display: none;
+  }
+  
+  .controls-accordion {
+    display: block;
+    margin-bottom: 0;
+    margin-top: 16px;
+  }
+  
+  .header-section {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .section-title {
+    font-size: 20px;
+  }
+  
+  .header-description {
+    font-size: 13px;
+  }
+  
+  .results-grid {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+  
+  .result-card {
+    min-width: unset;
+  }
+  
+  .result-value {
+    font-size: 16px;
+  }
+  
+  .result-card-header h3 {
+    font-size: 13px;
+  }
+  
+  .chart-container {
+    height: 300px;
+    max-height: calc(100vh - 100px);
+    padding: 8px;
+  }
+  
+  .controls-toggle {
+    padding: 12px;
+    font-size: 15px;
+  }
+  
+  .controls-content {
+    padding: 0 12px 12px;
+  }
+}
+
+/* Tablet adjustments */
+@media (max-width: 768px) and (min-width: 641px) {
+  .header-section {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .section-title {
+    font-size: 24px;
+  }
+  
+  .header-description {
+    font-size: 14px;
+  }
+  
+  .results-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  
+  .chart-container {
+    height: 640px;
+  }
 }
 </style>
