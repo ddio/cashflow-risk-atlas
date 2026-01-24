@@ -119,6 +119,22 @@ input[type="checkbox"] {
   font-size: 14px;
   color: var(--text-secondary);
   border-radius: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.source-link {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.source-link:hover {
+  text-decoration: underline;
 }
 
 /* Responsive */

@@ -115,67 +115,69 @@
           {{ sidebarCollapsed ? '▶' : '◀' }}
         </button>
         
-        <div v-if="!sidebarCollapsed" class="sidebar-content">
-          <h3 class="sidebar-title">風險情境模擬</h3>
-          
-          <!-- 投資年數控制 -->
-          <div class="control-item">
-            <label style="display: block; margin-bottom: 8px;">投資年數</label>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <button @click="years = Math.max(0, years - 1)" class="year-btn">-</button>
-              <input 
-                type="number" 
-                v-model.number="years" 
-                min="0" 
-                max="20" 
-                class="year-input"
-              />
-              <button @click="years = Math.min(20, years + 1)" class="year-btn">+</button>
-              <span style="font-size: 12px; color: var(--text-secondary); margin-left: 4px;">年</span>
+        <div v-if="!sidebarCollapsed" class="sidebar-wrapper">
+          <div class="sidebar-content">
+            <h3 class="sidebar-title">風險情境模擬</h3>
+            
+            <!-- 投資年數控制 -->
+            <div class="control-item">
+              <label style="display: block; margin-bottom: 8px;">投資年數</label>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <button @click="years = Math.max(0, years - 1)" class="year-btn">-</button>
+                <input 
+                  type="number" 
+                  v-model.number="years" 
+                  min="0" 
+                  max="20" 
+                  class="year-input"
+                />
+                <button @click="years = Math.min(20, years + 1)" class="year-btn">+</button>
+                <span style="font-size: 12px; color: var(--text-secondary); margin-left: 4px;">年</span>
+              </div>
             </div>
-          </div>
-          
-          <!-- 記入通膨 -->
-          <div class="control-item">
-            <label>
-              <input type="checkbox" v-model="adjustForInflation" />
-              <span>記入歷史平均通膨 2%</span>
-            </label>
-          </div>
-          
-          <!-- 模擬 ETF 起伏 -->
-          <div class="control-item">
-            <label>
-              <input type="checkbox" v-model="simulateVolatility" />
-              <span>模擬 ETF 起伏</span>
-            </label>
-            <p class="hint">10 年平均維持 6%，每年波動 -40% ~ +40%</p>
-          </div>
-          
-          <!-- ETF 低年化報酬 -->
-          <div class="control-item">
-            <label>
-              <input type="checkbox" v-model="useLowETFRate" />
-              <span>ETF 低年化報酬 4%</span>
-            </label>
-          </div>
-          
-          <!-- 醫療支出 -->
-          <div class="control-item">
-            <label>
-              <input type="checkbox" v-model="includeMedical" />
-              <span>一筆醫療支出 20萬</span>
-            </label>
-            <p class="hint">隨機發生於第 2-5 年</p>
-          </div>
-          
-          <!-- 長期照護 -->
-          <div class="control-item">
-            <label>
-              <input type="checkbox" v-model="includeLongTermCare" />
-              <span>長期照護 10萬/年</span>
-            </label>
-            <p class="hint">隨機起始於第 5-15 年</p>
+            
+            <!-- 記入通膨 -->
+            <div class="control-item">
+              <label>
+                <input type="checkbox" v-model="adjustForInflation" />
+                <span>記入歷史平均通膨 2%</span>
+              </label>
+            </div>
+            
+            <!-- 模擬 ETF 起伏 -->
+            <div class="control-item">
+              <label>
+                <input type="checkbox" v-model="simulateVolatility" />
+                <span>模擬 ETF 起伏</span>
+              </label>
+              <p class="hint">10 年平均維持 6%，每年波動 -40% ~ +40%</p>
+            </div>
+            
+            <!-- ETF 低年化報酬 -->
+            <div class="control-item">
+              <label>
+                <input type="checkbox" v-model="useLowETFRate" />
+                <span>ETF 低年化報酬 4%</span>
+              </label>
+            </div>
+            
+            <!-- 醫療支出 -->
+            <div class="control-item">
+              <label>
+                <input type="checkbox" v-model="includeMedical" />
+                <span>一筆醫療支出 20萬</span>
+              </label>
+              <p class="hint">隨機發生於第 2-5 年</p>
+            </div>
+            
+            <!-- 長期照護 -->
+            <div class="control-item">
+              <label>
+                <input type="checkbox" v-model="includeLongTermCare" />
+                <span>長期照護 10萬/年</span>
+              </label>
+              <p class="hint">隨機起始於第 5-15 年</p>
+            </div>
           </div>
           
           <!-- 重新模擬按鈕 -->
@@ -196,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Chart } from 'vue-chartjs'
 import {
   Chart as ChartJS,
@@ -295,11 +297,134 @@ const generateVolatileReturns = () => {
 
 const volatileReturns = ref(generateVolatileReturns())
 
+// Y 軸範圍的快取
+const cachedYAxisMin = ref(0)
+const cachedYAxisMax = ref(principal * 2)
+
+// 計算所有 toggle 組合下的 y 軸範圍
+const calculateYAxisRange = () => {
+  let globalMin = Infinity
+  let globalMax = -Infinity
+  
+  // 所有 toggle 組合
+  const toggleCombinations = [
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: false, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: false, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: false, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: true, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: false, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: false, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: false, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: true, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: false, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: false, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: false, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: false, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: true, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: true, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: false, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: true, includeMedical: false, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: false, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: false, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: true, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: true, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: false, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: true, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: true, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: false, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: false, useLowETFRate: true, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: true, includeMedical: true, includeLongTermCare: false },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: true, includeMedical: false, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: false, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: false, useLowETFRate: true, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: false, simulateVolatility: true, useLowETFRate: true, includeMedical: true, includeLongTermCare: true },
+    { adjustForInflation: true, simulateVolatility: true, useLowETFRate: true, includeMedical: true, includeLongTermCare: true },
+  ]
+  
+  // 保存原始設定
+  const originalSettings = {
+    adjustForInflation: adjustForInflation.value,
+    simulateVolatility: simulateVolatility.value,
+    useLowETFRate: useLowETFRate.value,
+    includeMedical: includeMedical.value,
+    includeLongTermCare: includeLongTermCare.value,
+  }
+  
+  // 遍歷所有組合
+  for (const combo of toggleCombinations) {
+    adjustForInflation.value = combo.adjustForInflation
+    simulateVolatility.value = combo.simulateVolatility
+    useLowETFRate.value = combo.useLowETFRate
+    includeMedical.value = combo.includeMedical
+    includeLongTermCare.value = combo.includeLongTermCare
+    
+    // 計算這個組合下的所有數據點
+    for (let i = 0; i <= years.value; i++) {
+      for (const option of investmentOptions) {
+        const value = calculateValue(option.id, i, true)
+        globalMin = Math.min(globalMin, value)
+        globalMax = Math.max(globalMax, value)
+      }
+      
+      // 如果開啟波動模擬，也要考慮波動線
+      if (combo.simulateVolatility && i > 0) {
+        let volatileValue = principal
+        for (let j = 1; j <= i; j++) {
+          volatileValue *= (1 + volatileReturns.value[j - 1])
+          volatileValue = applyExpensesForCombo(volatileValue, j, combo)
+        }
+        if (combo.adjustForInflation) {
+          volatileValue = volatileValue / Math.pow(1 + inflationRate, i)
+        }
+        volatileValue = Math.max(0, volatileValue)
+        globalMin = Math.min(globalMin, volatileValue)
+        globalMax = Math.max(globalMax, volatileValue)
+      }
+    }
+  }
+  
+  // 還原原始設定
+  adjustForInflation.value = originalSettings.adjustForInflation
+  simulateVolatility.value = originalSettings.simulateVolatility
+  useLowETFRate.value = originalSettings.useLowETFRate
+  includeMedical.value = originalSettings.includeMedical
+  includeLongTermCare.value = originalSettings.includeLongTermCare
+  
+  // Round 到 10 萬為單位
+  const roundTo100k = (value: number) => Math.floor(value / 100000) * 100000
+  
+  // 計算 min 和 max，並確保 > 0
+  let minRounded = roundTo100k(globalMin) - 100000
+  let maxRounded = roundTo100k(globalMax) + 100000
+  
+  minRounded = Math.max(0, minRounded)
+  maxRounded = Math.max(100000, maxRounded)
+  
+  cachedYAxisMin.value = minRounded
+  cachedYAxisMax.value = maxRounded
+}
+
+// 輔助函數：根據特定組合套用支出
+const applyExpensesForCombo = (value: number, year: number, combo: any): number => {
+  let result = value
+  
+  if (combo.includeMedical && year === medicalExpenseYear.value) {
+    result -= 200000
+  }
+  
+  if (combo.includeLongTermCare && year >= longTermCareStartYear.value) {
+    result -= 100000
+  }
+  
+  return Math.max(0, result)
+}
+
 const regenerateSimulation = () => {
   medicalExpenseYear.value = Math.floor(Math.random() * 4) + 2
   longTermCareStartYear.value = Math.floor(Math.random() * 11) + 5
   volatileReturns.value = generateVolatileReturns()
   simulationSeed.value = Date.now()
+  calculateYAxisRange()
 }
 
 // 計算儲蓄險的值（前 4 年特殊處理）
@@ -498,33 +623,20 @@ const chartData = computed(() => {
 
 // 計算 Y 軸範圍
 const yAxisMin = computed(() => {
-  // 找出所有數據的最小值
-  let minValue = principal
-  
-  for (let i = 0; i <= years.value; i++) {
-    for (const option of investmentOptions) {
-      const value = calculateValue(option.id, i, true)
-      minValue = Math.min(minValue, value)
-    }
-    
-    // 如果開啟波動模擬，也要考慮波動線
-    if (simulateVolatility.value && i > 0) {
-      let volatileValue = principal
-      for (let j = 0; j < i; j++) {
-        volatileValue *= (1 + volatileReturns.value[j])
-      }
-      volatileValue = applyExpenses(volatileValue, i)
-      minValue = Math.min(minValue, Math.max(0, volatileValue))
-    }
-  }
-  
-  // 確保最小值 > 0，且留一些邊界
-  return Math.max(0, Math.floor(minValue * 0.9))
+  return cachedYAxisMin.value
 })
 
 const yAxisMax = computed(() => {
-  return principal * Math.pow(1.08, years.value)
+  return cachedYAxisMax.value
 })
+
+// 監聽年數變化，重新計算 Y 軸範圍
+watch(years, () => {
+  calculateYAxisRange()
+})
+
+// 初始化計算 Y 軸範圍
+calculateYAxisRange()
 
 const chartOptions = computed(() => {
   const annotations: any = {}
@@ -629,6 +741,24 @@ const chartOptions = computed(() => {
   }
   }
 })
+
+// 檢測側邊欄滾動狀態以顯示 sticky shadow
+onMounted(() => {
+  const sidebarContent = document.querySelector('.sidebar-content') as HTMLElement
+  if (sidebarContent) {
+    const handleScroll = () => {
+      const isScrolled = sidebarContent.scrollTop > 10
+      sidebarContent.setAttribute('data-scrolled', isScrolled.toString())
+    }
+    sidebarContent.addEventListener('scroll', handleScroll)
+    handleScroll() // 初始檢查
+    
+    // 清理
+    onUnmounted(() => {
+      sidebarContent.removeEventListener('scroll', handleScroll)
+    })
+  }
+})
 </script>
 
 <style scoped>
@@ -722,13 +852,16 @@ const chartOptions = computed(() => {
   background: white;
   border-radius: 8px;
   padding: 16px;
+  padding-bottom: 0;
   position: relative;
   transition: all 0.3s ease;
   border: 1px solid var(--border);
   flex-shrink: 0;
   height: 640px;
   max-height: calc(100vh - 50px);
-  overflow-y: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar.collapsed {
@@ -762,12 +895,27 @@ const chartOptions = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+
+.sidebar-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.sidebar-content .control-item {
+  flex-shrink: 0;
 }
 
 .sidebar-title {
   font-size: 14px;
   font-weight: 600;
   margin: 0;
+  flex-shrink: 0;
 }
 
 /* Mobile Accordion (portrait only) */
@@ -888,6 +1036,41 @@ const chartOptions = computed(() => {
   font-size: 14px;
   font-weight: 600;
   transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+/* 在 sidebar 中的重新模擬按鈕 - sticky 在底部 */
+.sidebar-wrapper .resimulate-btn {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  border-radius: 6px;
+}
+
+/* 在 sticky 狀態時顯示 shadow (通過偽元素實現) */
+.sidebar-wrapper .resimulate-btn::before {
+  content: '';
+  position: absolute;
+  top: -20px;
+  left: -16px;
+  right: -16px;
+  height: 20px;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.08));
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+/* 當 sidebar-content 滾動時顯示 shadow */
+.sidebar-content[data-scrolled="true"] ~ .resimulate-btn::before {
+  opacity: 1;
+}
+
+/* 在手機版 accordion 中的重新模擬按鈕 */
+.controls-content .resimulate-btn {
+  position: static;
+  margin: 0;
+  border-radius: 6px;
 }
 
 .resimulate-btn:hover {
