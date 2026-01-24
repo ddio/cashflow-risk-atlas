@@ -12,9 +12,8 @@
     
     <!-- Footer -->
     <footer style="text-align: center; padding: 32px 0; color: var(--text-secondary); font-size: 14px;">
-      <p>現金流風險圖鑑 © 2026</p>
-      <p style="margin-top: 8px;">
-        了解金融工具特性，做出適合自己的決策
+      <p>
+        MIT 授權 | 歡迎協作分享 | <a href="https://github.com/ddio/cashflow-risk-atlas" target="_blank" rel="noopener" style="color: var(--primary); text-decoration: none;">原始碼</a>
       </p>
     </footer>
   </div>

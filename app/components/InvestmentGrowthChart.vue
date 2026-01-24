@@ -560,6 +560,8 @@ const chartOptions = computed(() => {
   position: relative;
   transition: all 0.3s ease;
   border: 1px solid var(--border);
+  max-height: 100vh;
+  overflow-y: auto;
 }
 
 .sidebar.collapsed {
