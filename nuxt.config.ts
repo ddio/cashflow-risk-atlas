@@ -4,6 +4,7 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   
   app: {
+    baseURL: process.env.NODE_ENV === 'production' ? '/cashflow-risk-atlas/' : '/',
     head: {
       htmlAttrs: { lang: 'zh-TW' },
       meta: [
@@ -15,5 +16,11 @@ export default defineNuxtConfig({
     }
   },
   
-  css: ['@/assets/css/main.css']
+  css: ['@/assets/css/main.css'],
+  
+  ssr: false,
+  
+  nitro: {
+    preset: 'static'
+  }
 })
